@@ -1,6 +1,10 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { IconClose } from './icons'
+
+/** Nombre de feuilles ouvertes : le défilement n'est rendu qu'à la fermeture de la dernière. */
+let openSheets = 0
+let savedOverflow = ''
 
 interface SheetProps {
   title: string
@@ -13,18 +17,23 @@ interface SheetProps {
 
 /** Feuille modale ancrée en bas d'écran (ou centrée si `centered`), fermable par Échap ou par l'arrière-plan. */
 export function Sheet({ title, subtitle, onClose, children, centered = false }: SheetProps) {
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape') onCloseRef.current()
     }
     document.addEventListener('keydown', onKey)
-    const previous = document.body.style.overflow
+    if (openSheets === 0) savedOverflow = document.body.style.overflow
+    openSheets += 1
     document.body.style.overflow = 'hidden'
     return () => {
       document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = previous
+      openSheets = Math.max(0, openSheets - 1)
+      if (openSheets === 0) document.body.style.overflow = savedOverflow
     }
-  }, [onClose])
+  }, [])
 
   // Portail : une feuille ouverte depuis une autre feuille ne doit pas hériter de son cadre.
   return createPortal(
