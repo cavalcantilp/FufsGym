@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useApp } from '../state/AppContext'
-import { LineChart, type RangeKey } from '../components/LineChart'
+import { LineChart, rangeStartDate, type RangeKey } from '../components/LineChart'
 import { RangePicker } from '../components/RangePicker'
 import { FormPage } from '../components/FormPage'
 import { Sheet } from '../components/Sheet'
@@ -373,6 +373,11 @@ export function ProgressionScreen() {
   const streak = useMemo(() => plannedStreak(sessions, schedules, todayKey()), [sessions, schedules])
   const bestStreak = useMemo(() => longestPlannedStreak(sessions, schedules, todayKey()), [sessions, schedules])
 
+  const sessionCount = useMemo(() => {
+    const start = rangeStartDate(range)
+    return sessions.filter((s) => s.finishedAt && (!start || s.date >= start)).length
+  }, [sessions, range])
+
   const volumePoints = useMemo(
     () => volumeSeries(sessions).map((point) => ({ ...point, value: displayWeightValue(point.value, units.weight) })),
     [sessions, units.weight],
@@ -465,6 +470,13 @@ export function ProgressionScreen() {
       </div>
 
       <RangePicker range={range} onChange={setRange} />
+
+      <div className="card">
+        <div className="stat">
+          <div className="label">{t('progress.sessionsInRange')}</div>
+          <div className="value accent">{sessionCount}</div>
+        </div>
+      </div>
 
       <div className="card">
         <div className="card-title">{t('progress.volumeTitle')}</div>
