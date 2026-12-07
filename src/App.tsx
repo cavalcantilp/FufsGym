@@ -9,10 +9,16 @@ import { ProgressionScreen } from './pages/ProgressionScreen'
 import { SettingsScreen } from './pages/SettingsScreen'
 import { IconCalendar, IconClipboard, IconDumbbell, IconSettings, IconTrendingUp } from './components/icons'
 import { RestTimerHost } from './components/RestTimerHost'
+import { ApkUpdateBanner } from './components/ApkUpdateBanner'
+import { isNativeApp } from './lib/nativeRestAlarm'
 import { CoachChat } from './components/CoachChat'
 import { load, save, STORAGE_KEYS } from './lib/storage'
 import { SharedProgramScreen } from './pages/SharedProgramScreen'
 import { capturePendingShare, clearPendingShare, readPendingShare } from './lib/share'
+
+/** Dans l'appli Android, le code est embarqué : pas de service worker (il servirait d'anciens fichiers). */
+const noServiceWorker = () => ({ needRefresh: [false] as const, updateServiceWorker: async (_reload?: boolean) => {} })
+const useServiceWorker = isNativeApp ? noServiceWorker : useRegisterSW
 
 type Tab = 'calendar' | 'plan' | 'train' | 'progress' | 'settings'
 
@@ -33,7 +39,7 @@ export function App() {
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
-  const { needRefresh: [needRefresh], updateServiceWorker } = useRegisterSW()
+  const { needRefresh: [needRefresh], updateServiceWorker } = useServiceWorker()
 
   useEffect(() => {
     save(STORAGE_KEYS.ui, { tab })
@@ -59,6 +65,7 @@ export function App() {
 
       <RestTimerHost />
 
+      <ApkUpdateBanner />
       {needRefresh ? (
         <div style={{ padding: '0 16px' }}>
           <button

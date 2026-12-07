@@ -1,18 +1,12 @@
 name: Build Android APK
 
-# Compile l'appli Android (coquille Capacitor) et la publie comme fichier
-# téléchargeable : https://github.com/cavalcantilp/FufsGym/releases/download/android-latest/FufsGym.apk
-# L'appli charge le site en ligne : un simple changement web n'exige pas de
-# nouvel APK, d'où le filtre sur les chemins natifs.
+# Compile l'appli Android (Capacitor, code web embarqué) et la publie comme
+# fichier téléchargeable : https://github.com/cavalcantilp/FufsGym/releases/download/android-latest/FufsGym.apk
+# Le numéro de run sert de numéro de build : l'appli installée le compare à la
+# dernière publication pour proposer la mise à jour.
 on:
   push:
     branches: [main]
-    paths:
-      - 'android/**'
-      - 'capacitor.config.ts'
-      - 'package.json'
-      - 'package-lock.json'
-      - '.github/workflows/android.yml'
   workflow_dispatch:
 
 concurrency:
@@ -35,6 +29,8 @@ jobs:
 
       - run: npm ci
       - run: npm run build
+        env:
+          VITE_APP_BUILD: ${{ github.run_number }}
 
       - uses: actions/setup-java@v4
         with:

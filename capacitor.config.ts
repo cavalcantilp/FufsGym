@@ -1,16 +1,18 @@
 import type { CapacitorConfig } from '@capacitor/cli'
 
 /**
- * Coquille Android : l'appli charge le site en ligne, si bien que chaque
- * déploiement web arrive dans l'APK sans le réinstaller. Le code natif ne sert
- * qu'à ce que le web ne sait pas faire (notification de fin de repos à l'heure).
+ * Appli Android : le code web est embarqué dans l'APK (pas de chargement à
+ * distance), servi sous le même nom d'hôte que le site public. Les retours de
+ * connexion (Supabase, Google, Spotify) visent donc la même adresse, que
+ * l'appli intercepte et sert depuis ses fichiers, et le stockage local garde
+ * la même origine.
  */
 const config: CapacitorConfig = {
   appId: 'com.cavalcantilp.fufsgym',
   appName: 'FufsGym',
   webDir: 'dist',
   server: {
-    url: 'https://fufsgym.cavalcantilp.com',
+    hostname: 'fufsgym.cavalcantilp.com',
     androidScheme: 'https',
     // Connexions (compte, Google, Spotify) gardées dans l'appli plutôt que renvoyées vers Chrome,
     // sinon la session atterrirait dans le navigateur et non dans l'appli.
