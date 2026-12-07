@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">FufsGym</string>
+    <string name="title_activity_main">FufsGym</string>
+    <string name="package_name">com.cavalcantilp.fufsgym</string>
+    <string name="custom_url_scheme">com.cavalcantilp.fufsgym</string>
+</resources>
