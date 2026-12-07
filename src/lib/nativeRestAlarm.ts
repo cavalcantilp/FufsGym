@@ -1,4 +1,4 @@
-import { Capacitor } from '@capacitor/core'
+import { Capacitor, registerPlugin } from '@capacitor/core'
 
 /**
  * Alarme de fin de repos pour l'appli Android : une notification locale
@@ -11,6 +11,13 @@ const NOTIFICATION_ID = 4242
 const CHANNEL_ID = 'rest-end'
 
 export const isNativeApp = Capacitor.isNativePlatform()
+
+/** Plugin maison de l'APK (RestLivePlugin.java) : chrono du repos dans une notification persistante. */
+interface RestLivePlugin {
+  show(options: { endAt: number; title: string; text: string; channelName: string }): Promise<void>
+  hide(): Promise<void>
+}
+const RestLive = registerPlugin<RestLivePlugin>('RestLive')
 
 type Plugin = typeof import('@capacitor/local-notifications').LocalNotifications
 let pluginPromise: Promise<Plugin | null> | null = null
@@ -51,6 +58,10 @@ export interface RestAlarmText {
   title: string
   body: string
   channelName: string
+  /** Notification persistante du chrono (titre, texte, nom du canal). */
+  liveTitle: string
+  liveText: string
+  liveChannelName: string
 }
 
 /** Programme (ou reprogramme) la notification pour l'instant `endAt` (ms epoch). */
@@ -60,6 +71,8 @@ export async function scheduleRestAlarm(endAt: number, text: RestAlarmText): Pro
   try {
     await notifications.cancel({ notifications: [{ id: NOTIFICATION_ID }] })
     if (endAt <= Date.now() + 500) return
+    // Un APK plus ancien ne connaît pas ce plugin : l'alarme reste programmée quand même.
+    RestLive.show({ endAt, title: text.liveTitle, text: text.liveText, channelName: text.liveChannelName }).catch(() => {})
     await notifications.schedule({
       notifications: [
         {
@@ -79,7 +92,9 @@ export async function scheduleRestAlarm(endAt: number, text: RestAlarmText): Pro
 }
 
 export async function cancelRestAlarm(): Promise<void> {
-  if (!isNativeApp || !pluginPromise) return
+  if (!isNativeApp) return
+  RestLive.hide().catch(() => {})
+  if (!pluginPromise) return
   const notifications = await pluginPromise
   try {
     await notifications?.cancel({ notifications: [{ id: NOTIFICATION_ID }] })

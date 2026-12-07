@@ -21,6 +21,14 @@ export function RestTimerHost() {
   const firedKeyRef = useRef<number | null>(null)
   const [lateMs, setLateMs] = useState<number | null>(null)
   const endAt = activeRestTimer ? activeRestTimer.startedAt + activeRestTimer.totalMs : null
+  const alarmText = () => ({
+    title: t('rest.notifTitle'),
+    body: t('rest.notifBody'),
+    channelName: t('rest.channelName'),
+    liveTitle: activeRestTimer?.label ?? t('train.restTimerLabel'),
+    liveText: t('rest.liveText'),
+    liveChannelName: t('rest.liveChannel'),
+  })
   // Annulation anticipée quand la fin arrive appli ouverte : le carillon suffit.
   const foregroundCancelRef = useRef<number | null>(null)
 
@@ -33,11 +41,7 @@ export function RestTimerHost() {
       return
     }
     foregroundCancelRef.current = null
-    scheduleRestAlarm(endAt, {
-      title: t('rest.notifTitle'),
-      body: t('rest.notifBody'),
-      channelName: t('rest.channelName'),
-    })
+    scheduleRestAlarm(endAt, alarmText())
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [endAt])
 
@@ -48,14 +52,11 @@ export function RestTimerHost() {
     const onVisibility = () => {
       if (document.visibilityState !== 'hidden' || endAt <= Date.now()) return
       foregroundCancelRef.current = null
-      scheduleRestAlarm(endAt, {
-        title: t('rest.notifTitle'),
-        body: t('rest.notifBody'),
-        channelName: t('rest.channelName'),
-      })
+      scheduleRestAlarm(endAt, alarmText())
     }
     document.addEventListener('visibilitychange', onVisibility)
     return () => document.removeEventListener('visibilitychange', onVisibility)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [endAt, t])
 
   useEffect(() => {

@@ -41,4 +41,6 @@
     <!-- Alarme de fin de repos à la seconde, même en veille (appli de minuteur). -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Android 16 : chrono du repos en pastille dans la barre d'état (Live Update). -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
 </manifest>

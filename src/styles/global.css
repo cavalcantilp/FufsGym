@@ -100,6 +100,14 @@ textarea:focus {
   box-shadow: 0 0 0 3px rgba(255, 77, 77, 0.2);
 }
 
+/* Cases et boutons radio : pas le remplissage des champs de saisie (sinon déformés). */
+input[type='checkbox'],
+input[type='radio'] {
+  padding: 0;
+  margin: 0;
+  width: auto;
+}
+
 select {
   background-image: linear-gradient(45deg, transparent 50%, var(--text-sub) 50%),
     linear-gradient(135deg, var(--text-sub) 50%, transparent 50%);
@@ -2699,6 +2707,10 @@ select {
 
 .remember-row input[type='checkbox'] {
   appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  padding: 0;
+  margin: 0;
   display: grid;
   place-items: center;
   width: 24px;
