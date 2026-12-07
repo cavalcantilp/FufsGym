@@ -102,3 +102,62 @@ export async function cancelRestAlarm(): Promise<void> {
     // Rien à annuler.
   }
 }
+
+/** Réglages : état détaillé, pour savoir pourquoi une alarme ne sonnerait pas. */
+export interface NativeNotificationStatus {
+  native: boolean
+  bridge: boolean
+  localNotifications: boolean
+  restLive: boolean
+  display: string
+  exactAlarm: string
+  error?: string
+}
+
+export async function nativeNotificationStatus(): Promise<NativeNotificationStatus> {
+  const status: NativeNotificationStatus = {
+    native: isNativeApp,
+    bridge: typeof window !== 'undefined' && 'androidBridge' in window,
+    localNotifications: Capacitor.isPluginAvailable('LocalNotifications'),
+    restLive: Capacitor.isPluginAvailable('RestLive'),
+    display: '—',
+    exactAlarm: '—',
+  }
+  if (!isNativeApp) return status
+  try {
+    const { LocalNotifications } = await import('@capacitor/local-notifications')
+    status.display = (await LocalNotifications.checkPermissions()).display
+    status.exactAlarm = (await LocalNotifications.checkExactNotificationSetting()).exact_alarm
+  } catch (error) {
+    status.error = error instanceof Error ? error.message : String(error)
+  }
+  return status
+}
+
+/** Demande explicite (bouton des réglages) : renvoie l'état obtenu ou le message d'erreur. */
+export async function requestNativeNotifications(): Promise<string> {
+  if (!isNativeApp) return 'web'
+  try {
+    const { LocalNotifications } = await import('@capacitor/local-notifications')
+    const perm = await LocalNotifications.requestPermissions()
+    pluginPromise = null
+    return perm.display
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error)
+  }
+}
+
+/** Test : chrono et alarme réels, fin dans `seconds` secondes. */
+export async function testRestAlarm(seconds: number, text: RestAlarmText): Promise<string> {
+  if (!isNativeApp) return 'web'
+  pluginPromise = null
+  const notifications = await plugin(text.channelName)
+  if (!notifications) return 'denied'
+  await scheduleRestAlarm(Date.now() + seconds * 1000, text)
+  try {
+    const pending = await notifications.getPending()
+    return `ok (${pending.notifications.length})`
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error)
+  }
+}
