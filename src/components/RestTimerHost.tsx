@@ -125,6 +125,7 @@ export function RestTimerHost() {
   ) : (
     <RestTimer
       remainingMs={remainingMs}
+      totalMs={totalMs}
       progress={progress}
       label={activeRestTimer.label}
       skipLabel={activeRestTimer.skipLabel}

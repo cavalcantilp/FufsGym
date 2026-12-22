@@ -1,9 +1,13 @@
+import { useRef, useState } from 'react'
+import type { PointerEvent as ReactPointerEvent } from 'react'
 import { useApp } from '../state/AppContext'
 import { IconMinus, IconPlus } from './icons'
 import { REST_STEP_SEC } from '../lib/rest'
 
 interface RestTimerProps {
   remainingMs: number
+  /** Durée totale actuelle : sert d'échelle quand on fait glisser le curseur du cadran. */
+  totalMs: number
   progress: number
   onAdjust: (deltaMs: number) => void
   onMinimize: () => void
@@ -16,6 +20,17 @@ interface RestTimerProps {
 
 const RADIUS = 90
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS
+/** Pas d'arrondi du temps restant choisi au glisser. */
+const DRAG_STEP_MS = 5000
+
+/** Fraction du tour (0 en haut, sens horaire) pointée par le doigt sur le cadran. */
+function pointerFraction(event: ReactPointerEvent, element: Element): number {
+  const rect = element.getBoundingClientRect()
+  const dx = event.clientX - (rect.left + rect.width / 2)
+  const dy = event.clientY - (rect.top + rect.height / 2)
+  const angle = Math.atan2(dx, -dy)
+  return (angle < 0 ? angle + 2 * Math.PI : angle) / (2 * Math.PI)
+}
 
 /**
  * Un seul AudioContext réutilisé pour tous les bips, jamais fermé : en recréer
@@ -86,9 +101,56 @@ export function formatRestDigits(remainingMs: number): string {
  * monté au niveau de l'appli, pour survivre à un changement d'onglet — la
  * croix ne ferme donc pas le minuteur mais le réduit en bandeau.
  */
-export function RestTimer({ remainingMs, progress, onAdjust, onMinimize, onSkip, label, skipLabel }: RestTimerProps) {
+export function RestTimer({ remainingMs, totalMs, progress, onAdjust, onMinimize, onSkip, label, skipLabel }: RestTimerProps) {
   const { t } = useApp()
-  const digits = formatRestDigits(remainingMs)
+  // Glisser le curseur rouge : le geste est relatif (pas de saut sous le
+  // doigt) et un tour complet vaut la durée totale au début du geste. Avancer
+  // retire du temps ; reculer en rajoute, y compris au-delà du départ, ce qui
+  // permet d'allonger le repos. Appliqué seulement au relâcher.
+  const [drag, setDrag] = useState<{
+    scaleMs: number
+    startRemainingMs: number
+    startProgress: number
+    lastFraction: number
+    turns: number
+  } | null>(null)
+  const ringRef = useRef<HTMLDivElement>(null)
+  const dragRemainingMs = drag
+    ? Math.max(
+        DRAG_STEP_MS,
+        Math.round((drag.startRemainingMs - drag.turns * drag.scaleMs) / DRAG_STEP_MS) * DRAG_STEP_MS,
+      )
+    : null
+  const shownProgress = drag ? Math.min(1, Math.max(0, drag.startProgress + drag.turns)) : progress
+  const digits = formatRestDigits(dragRemainingMs ?? remainingMs)
+  const knobAngle = 2 * Math.PI * shownProgress
+  const knobX = 100 + RADIUS * Math.cos(knobAngle)
+  const knobY = 100 + RADIUS * Math.sin(knobAngle)
+
+  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!ringRef.current) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    setDrag({
+      scaleMs: Math.max(totalMs, 60_000),
+      startRemainingMs: remainingMs,
+      startProgress: progress,
+      lastFraction: pointerFraction(event, ringRef.current),
+      turns: 0,
+    })
+  }
+  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!drag || !ringRef.current) return
+    const fraction = pointerFraction(event, ringRef.current)
+    let delta = fraction - drag.lastFraction
+    // Passage par le haut du cadran : on déroule l'angle au lieu de sauter d'un tour.
+    if (delta > 0.5) delta -= 1
+    else if (delta < -0.5) delta += 1
+    setDrag({ ...drag, lastFraction: fraction, turns: drag.turns + delta })
+  }
+  const onPointerEnd = () => {
+    if (drag && dragRemainingMs !== null) onAdjust(dragRemainingMs - remainingMs)
+    setDrag(null)
+  }
   const displayLabel = label ?? t('train.restTimerLabel')
 
   return (
@@ -99,7 +161,14 @@ export function RestTimer({ remainingMs, progress, onAdjust, onMinimize, onSkip,
 
       <div className="rest-timer-label">{displayLabel}</div>
 
-      <div className="rest-timer-ring">
+      <div
+        ref={ringRef}
+        className={`rest-timer-ring${drag ? ' dragging' : ''}`}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerEnd}
+        onPointerCancel={onPointerEnd}
+      >
         <svg viewBox="0 0 200 200" className="rest-timer-svg">
           <circle cx="100" cy="100" r={RADIUS} className="rest-timer-track" />
           <circle
@@ -109,7 +178,25 @@ export function RestTimer({ remainingMs, progress, onAdjust, onMinimize, onSkip,
             className="rest-timer-progress"
             style={{
               strokeDasharray: CIRCUMFERENCE,
-              strokeDashoffset: CIRCUMFERENCE * (1 - progress),
+              strokeDashoffset: CIRCUMFERENCE * (1 - shownProgress),
+            }}
+          />
+          <circle
+            cx={knobX}
+            cy={knobY}
+            r={11}
+            className="rest-timer-knob"
+            role="slider"
+            tabIndex={0}
+            aria-label={t('train.restDragAria')}
+            aria-valuemin={0}
+            aria-valuenow={Math.ceil((dragRemainingMs ?? remainingMs) / 1000)}
+            aria-valuetext={digits}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowUp' || event.key === 'ArrowRight') onAdjust(DRAG_STEP_MS)
+              else if (event.key === 'ArrowDown' || event.key === 'ArrowLeft') onAdjust(-DRAG_STEP_MS)
+              else return
+              event.preventDefault()
             }}
           />
         </svg>

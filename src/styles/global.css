@@ -1760,6 +1760,34 @@ select {
   transition: stroke-dashoffset 0.1s linear;
 }
 
+.rest-timer-ring {
+  touch-action: none;
+  cursor: grab;
+}
+
+.rest-timer-ring.dragging {
+  cursor: grabbing;
+}
+
+.rest-timer-ring.dragging .rest-timer-progress {
+  transition: none;
+}
+
+.rest-timer-knob {
+  fill: var(--accent);
+  stroke: var(--bg, #0b0d10);
+  stroke-width: 4;
+}
+
+.rest-timer-ring.dragging .rest-timer-knob {
+  r: 14;
+}
+
+.rest-timer-knob:focus-visible {
+  outline: none;
+  stroke: var(--text-main);
+}
+
 .rest-timer-digits {
   position: absolute;
   font-size: 3rem;
