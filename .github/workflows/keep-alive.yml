@@ -1,0 +1,43 @@
+# Keep-alive Supabase — projet fufsgym
+#
+# Empêche la mise en pause automatique du projet Supabase fufsgym pour inactivité.
+# Une requête REST en lecture seule (limit=0) 3 fois par jour, avec la clé
+# publishable publique du projet : elle est déjà servie dans le code du frontend
+# et reste protégée par les règles RLS. Aucune écriture, aucun secret privé, 0 €.
+#
+# Échec du job (exit 1) si Supabase ne répond pas 200/204.
+
+name: Keep-alive Supabase
+
+on:
+  schedule:
+    # 3 fois par jour : 05:43, 13:43 et 21:43 UTC (heures décalées d'ouvaton)
+    - cron: "43 5,13,21 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: keep-alive
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Requête REST Supabase (lecture seule)
+        env:
+          SUPABASE_URL: https://dychetxsugcbfyxpgxcs.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_BIvb_EdqhuSCD_IhRIT2EA_jaREx1KK
+        run: |
+          set -euo pipefail
+          code=$(curl -sS --max-time 30 -o "$RUNNER_TEMP/body.txt" -w '%{http_code}' \
+            -H "apikey: ${SUPABASE_PUBLISHABLE_KEY}" \
+            "${SUPABASE_URL}/rest/v1/user_data?select=user_id&limit=0")
+          echo "HTTP ${code}"
+          echo "Réponse : $(head -c 200 "$RUNNER_TEMP/body.txt")"
+          case "${code}" in
+            200|204) echo "Keep-alive OK" ;;
+            *) echo "::error::Réponse ${code} inattendue de Supabase (attendu 200/204)"; exit 1 ;;
+          esac
