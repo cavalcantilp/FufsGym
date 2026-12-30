@@ -1694,6 +1694,14 @@ select {
 
 /* ---------- Minuteur de repos (plein écran) ---------- */
 
+/* Pas de sélection de texte ni de menu contextuel sur un appui long. */
+.rest-timer-overlay,
+.rest-timer-banner {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
 .rest-timer-overlay {
   position: fixed;
   inset: 0;
